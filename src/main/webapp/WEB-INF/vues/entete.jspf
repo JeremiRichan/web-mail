@@ -1,0 +1,14 @@
+<%@ taglib prefix="o" uri="/outils" %>
+<header class="barre">
+  <a class="logo" href="${pageContext.request.contextPath}/mail">Mailly</a>
+  <nav>
+    <a href="${pageContext.request.contextPath}/mail" class="${pageActive == 'mail' ? 'active' : ''}">Messagerie</a>
+    <a href="${pageContext.request.contextPath}/chat" class="${pageActive == 'chat' ? 'active' : ''}">Chat</a>
+    <a href="${pageContext.request.contextPath}/appel" class="${pageActive == 'appel' ? 'active' : ''}">Appels vidéo</a>
+  </nav>
+  <span class="identite">${o:html(sessionScope.utilisateur.nomComplet)} · ${o:html(sessionScope.utilisateur.email)}</span>
+  <form method="post" action="${pageContext.request.contextPath}/deconnexion">
+    <input type="hidden" name="csrf" value="${o:html(sessionScope.csrfJeton)}">
+    <button type="submit" class="bouton secondaire">Déconnexion</button>
+  </form>
+</header>

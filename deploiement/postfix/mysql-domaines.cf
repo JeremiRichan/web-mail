@@ -1,0 +1,5 @@
+hosts = 127.0.0.1
+user = mailly_postfix
+password = @@MDP_POSTFIX@@
+dbname = mailly
+query = SELECT nom FROM domaine WHERE nom = '%s'

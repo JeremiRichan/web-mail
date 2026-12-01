@@ -1,0 +1,9 @@
+target/
+*.war
+*.class
+.idea/
+.vscode/
+*.iml
+captures/
+__pycache__/
+.ruff_cache/

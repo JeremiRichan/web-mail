@@ -1,0 +1,4 @@
+driver = mysql
+connect = host=127.0.0.1 dbname=mailly user=mailly_dovecot password=@@MDP_DOVECOT@@
+default_pass_scheme = SHA512-CRYPT
+password_query = SELECT mot_de_passe_hash AS password FROM utilisateur WHERE email = '%u' AND actif = 1

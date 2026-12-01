@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Contexte de l'application : pool de connexions MySQL (genere par installer.sh) -->
+<Context>
+  <Resource name="jdbc/mailly"
+            auth="Container"
+            factory="org.apache.tomcat.dbcp.dbcp2.BasicDataSourceFactory"
+            type="javax.sql.DataSource"
+            driverClassName="org.mariadb.jdbc.Driver"
+            url="jdbc:mariadb://127.0.0.1:3306/mailly?characterEncoding=UTF-8&amp;sessionVariables=time_zone='+00:00'"
+            username="mailly_web"
+            password="@@MDP_WEB@@"
+            maxTotal="20"
+            maxIdle="5"
+            minIdle="1"
+            maxWaitMillis="10000"
+            testOnBorrow="true"
+            validationQuery="SELECT 1"/>
+</Context>

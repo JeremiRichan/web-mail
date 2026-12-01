@@ -1,0 +1,14 @@
+# Parametres de l'application mailly (genere par installer.sh)
+mail.domaine=@@DOMAINE@@
+tls.autorite=/etc/mailly/tls/ac.crt
+
+imap.hote=localhost
+imap.port=143
+imap.utilisateur.maitre=webmail
+imap.mot.de.passe.maitre=@@MDP_MAITRE_IMAP@@
+
+smtp.hote=localhost
+smtp.port=25
+
+sip.serveur.wss=wss://@@ADRESSE_IP@@:8089/ws
+sip.domaine=@@ADRESSE_IP@@
