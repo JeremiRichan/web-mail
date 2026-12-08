@@ -7,6 +7,10 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
 
+/**
+ * Protection CSRF : un jeton aleatoire par session, renvoye par chaque formulaire (champ "csrf")
+ * ou chaque appel d'API (en-tete X-CSRF-Jeton), compare en temps constant.
+ */
 public final class Csrf {
 
     public static final String ATTRIBUT_SESSION = "csrfJeton";

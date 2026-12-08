@@ -10,6 +10,10 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.Set;
 
+/**
+ * Passe par toutes les requetes : en-tetes de securite, puis acces refuse
+ * aux pages et API privees tant que l'utilisateur n'est pas connecte.
+ */
 @WebFilter("/*")
 public class FiltreAuthentification extends HttpFilter {
 
@@ -23,6 +27,8 @@ public class FiltreAuthentification extends HttpFilter {
             throws IOException, ServletException {
 
         requete.setCharacterEncoding("UTF-8");
+
+        // En-tetes de securite envoyes sur toutes les reponses
         reponse.setHeader("X-Content-Type-Options", "nosniff");
         reponse.setHeader("X-Frame-Options", "DENY");
         reponse.setHeader("Referrer-Policy", "same-origin");
@@ -36,7 +42,9 @@ public class FiltreAuthentification extends HttpFilter {
 
         String chemin = requete.getRequestURI().substring(requete.getContextPath().length());
         boolean ressourceStatique = chemin.startsWith("/css/") || chemin.startsWith("/js/");
-        if (PAGES_PUBLIQUES.contains(chemin) || ressourceStatique) {
+        // Fichiers de validation Let's Encrypt (http://serveur/.well-known/acme-challenge/...)
+        boolean defiAcme = chemin.startsWith("/.well-known/acme-challenge/");
+        if (PAGES_PUBLIQUES.contains(chemin) || ressourceStatique || defiAcme) {
             chaine.doFilter(requete, reponse);
             return;
         }

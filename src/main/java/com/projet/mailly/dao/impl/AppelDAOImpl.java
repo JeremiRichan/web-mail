@@ -12,6 +12,7 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Journal des appels (table appel). Le media passe par Asterisk, pas par cette base. */
 public class AppelDAOImpl implements IAppelDAO {
 
     @Override
@@ -42,6 +43,31 @@ public class AppelDAOImpl implements IAppelDAO {
             requete.setInt(3, participantId);
             requete.setInt(4, participantId);
             return requete.executeUpdate() == 1;
+        }
+    }
+
+    @Override
+    public boolean refuser(int appeleId, int appelantId) throws SQLException {
+        String sql = "UPDATE appel SET statut = 'REFUSE', fin = NOW() "
+                + "WHERE appele_id = ? AND appelant_id = ? AND fin IS NULL "
+                + "ORDER BY debut DESC LIMIT 1";
+
+        try (Connection connexion = ConnexionBD.obtenir();
+             PreparedStatement requete = connexion.prepareStatement(sql)) {
+            requete.setInt(1, appeleId);
+            requete.setInt(2, appelantId);
+            return requete.executeUpdate() == 1;
+        }
+    }
+
+    @Override
+    public int cloturerAppelsOuverts(int appelantId) throws SQLException {
+        String sql = "UPDATE appel SET statut = 'TERMINE', fin = NOW() WHERE appelant_id = ? AND fin IS NULL";
+
+        try (Connection connexion = ConnexionBD.obtenir();
+             PreparedStatement requete = connexion.prepareStatement(sql)) {
+            requete.setInt(1, appelantId);
+            return requete.executeUpdate();
         }
     }
 

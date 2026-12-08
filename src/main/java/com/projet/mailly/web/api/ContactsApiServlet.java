@@ -12,6 +12,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
+/** GET /api/contacts : utilisateurs actifs (sauf soi-meme) et leur presence dans le chat. */
 @WebServlet("/api/contacts")
 public class ContactsApiServlet extends ApiServlet {
 

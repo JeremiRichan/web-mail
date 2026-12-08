@@ -2,6 +2,7 @@ package com.projet.mailly.model;
 
 import java.time.LocalDateTime;
 
+/** Ligne du journal des appels ; statut : EN_COURS, TERMINE, MANQUE ou REFUSE. */
 public class Appel {
 
     private long id;

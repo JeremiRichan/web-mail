@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+/** Mail lu par IMAP (corps converti en texte brut). */
 public class MessageMail {
 
     private long uid;

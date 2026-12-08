@@ -1,5 +1,6 @@
 package com.projet.mailly.model;
 
+/** Compte d'appel : extension (1000 + id utilisateur) et mot de passe SIP aleatoire. */
 public class CompteSip {
 
     private int id;

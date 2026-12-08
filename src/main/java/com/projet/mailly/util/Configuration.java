@@ -13,9 +13,11 @@ public final class Configuration {
     private static final String CHEMIN_PAR_DEFAUT = "/etc/mailly/mailly.properties";
     private static volatile Properties proprietes;
 
+    /** Empeche l'instanciation. */
     private Configuration() {
     }
 
+    /** Charge les proprietes depuis /etc/mailly ou MAILLY_CONFIG. */
     public static void charger() {
         String chemin = System.getenv().getOrDefault("MAILLY_CONFIG", CHEMIN_PAR_DEFAUT);
         Path fichier = Paths.get(chemin);
@@ -28,6 +30,7 @@ public final class Configuration {
         proprietes = lues;
     }
 
+    /** Retourne une propriete obligatoire, non vide. */
     public static String texte(String cle) {
         if (proprietes == null) {
             charger();
@@ -39,11 +42,8 @@ public final class Configuration {
         return valeur.trim();
     }
 
+    /** Retourne une propriete obligatoire sous forme entiere. */
     public static int entier(String cle) {
         return Integer.parseInt(texte(cle));
-    }
-
-    public static String domaineMail() {
-        return texte("mail.domaine");
     }
 }

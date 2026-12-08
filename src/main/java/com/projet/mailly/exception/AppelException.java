@@ -2,6 +2,7 @@ package com.projet.mailly.exception;
 
 import java.util.Set;
 
+/** Erreur metier sur un appel, et controles des parametres recus. */
 public class AppelException extends Exception {
 
     private static final long serialVersionUID = 1L;

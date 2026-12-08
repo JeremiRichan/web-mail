@@ -15,6 +15,7 @@ import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.List;
 
+/** Regles du chat : seuls les participants d'une conversation peuvent la lire ou y ecrire. */
 public class ChatService {
 
     private static final int TAILLE_PAGE_HISTORIQUE = 50;

@@ -51,7 +51,6 @@
 </div>
 
 <script src="${pageContext.request.contextPath}/js/commun.js"></script>
-<script src="${pageContext.request.contextPath}/js/sip.min.js"></script>
 <script src="${pageContext.request.contextPath}/js/appel.js"></script>
 </body>
 </html>

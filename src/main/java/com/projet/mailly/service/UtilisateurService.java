@@ -5,6 +5,8 @@ import com.projet.mailly.dao.impl.UtilisateurDAOImpl;
 import com.projet.mailly.exception.UtilisateurException;
 import com.projet.mailly.model.CompteSip;
 import com.projet.mailly.model.Utilisateur;
+import com.projet.mailly.util.Adresses;
+import com.projet.mailly.util.FiltreDomaines;
 import com.projet.mailly.util.MotDePasse;
 import java.security.SecureRandom;
 import java.sql.SQLException;
@@ -13,9 +15,10 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 
+/** Comptes : inscription, authentification, liste des contacts. */
 public class UtilisateurService {
 
-    // Meme temps de reponse que le login existe ou non
+    // Hash calcule une fois : un login inconnu prend le meme temps qu'un mauvais mot de passe
     private static final String HASH_FACTICE = MotDePasse.hacher("compte-inexistant-0000");
     private static final SecureRandom ALEA = new SecureRandom();
 
@@ -29,60 +32,64 @@ public class UtilisateurService {
         this.utilisateurDAO = utilisateurDAO;
     }
 
-    public Utilisateur inscrire(String login, String motDePasse, String confirmation,
-                                String nom, String prenom, String domaine)
+    /**
+     * Inscrit un utilisateur "identifiant@domaine".
+     * Le domaine est cree s'il n'existe pas, apres passage dans le filtre anti-detournement.
+     */
+    public Utilisateur inscrire(String login, String motDePasse, String confirmation, String nom, String prenom)
             throws UtilisateurException, SQLException {
 
-        UtilisateurException.verifierLogin(login);
-        String loginNormalise = normaliserLogin(login);
+        UtilisateurException.verifierNouveauLogin(login);
         UtilisateurException.verifierNom(prenom, "prénom");
         UtilisateurException.verifierNom(nom, "nom");
         UtilisateurException.verifierMotDePasse(motDePasse);
         UtilisateurException.verifierConfirmation(motDePasse, confirmation);
 
-        if (utilisateurDAO.existeLogin(loginNormalise)) {
+        String adresse = Adresses.normaliser(login);
+        int arobase = adresse.indexOf('@');
+        String partieLocale = adresse.substring(0, arobase);
+        String domaine = adresse.substring(arobase + 1);
+
+        FiltreDomaines.Verdict verdict = FiltreDomaines.verifier(domaine);
+        if (!verdict.accepte()) {
+            throw new UtilisateurException(verdict.motif());
+        }
+        if (utilisateurDAO.existeLogin(adresse)) {
             throw new UtilisateurException("Ce login est déjà utilisé.");
         }
-        int domaineId = utilisateurDAO.trouverIdDomaine(domaine)
-                .orElseThrow(() -> new UtilisateurException("Domaine de messagerie inconnu : " + domaine));
-
-        String partieLocale = extrairePartieLocale(loginNormalise);
-        String maildirSafe = partieLocale.replaceAll("[^a-zA-Z0-9._-]", "_");
-        if (maildirSafe.isBlank()) {
-            maildirSafe = "utilisateur";
-        }
-        String email = partieLocale + "@" + domaine;
 
         Utilisateur utilisateur = new Utilisateur();
-        utilisateur.setDomaineId(domaineId);
-        utilisateur.setLogin(loginNormalise);
-        utilisateur.setEmail(email);
+        utilisateur.setLogin(adresse);
+        utilisateur.setEmail(adresse);
         utilisateur.setMotDePasseHash(MotDePasse.hacher(motDePasse));
         utilisateur.setNom(nom.trim());
         utilisateur.setPrenom(prenom.trim());
-        utilisateur.setMaildir(domaine + "/" + maildirSafe + "/");
+        // Meme chemin que Dovecot (/var/vmail/%d/%n) : la partie locale est deja sure
+        utilisateur.setMaildir(domaine + "/" + partieLocale + "/");
         utilisateur.setActif(true);
 
         CompteSip compteSip = new CompteSip();
         compteSip.setMotDePasseSip(genererSecretSip());
 
         try {
-            utilisateurDAO.ajouterAvecCompteSip(utilisateur, compteSip);
+            utilisateurDAO.ajouterAvecCompteSip(utilisateur, compteSip, domaine);
         } catch (SQLIntegrityConstraintViolationException e) {
             // Deux inscriptions simultanees avec le meme login
             throw new UtilisateurException("Ce login est déjà utilisé.", e);
         }
+
         utilisateur.setMotDePasseHash(null);
         return utilisateur;
     }
 
+    /** Renvoie l'utilisateur si login et mot de passe sont bons, sans reveler lequel est faux. */
     public Optional<Utilisateur> authentifier(String login, String motDePasse)
             throws UtilisateurException, SQLException {
+
         UtilisateurException.verifierLogin(login);
         UtilisateurException.verifierMotDePasseConnexion(motDePasse);
 
-        String loginNormalise = normaliserLogin(login);
-        Optional<Utilisateur> trouve = utilisateurDAO.trouverParLogin(loginNormalise);
+        Optional<Utilisateur> trouve = utilisateurDAO.trouverParLogin(Adresses.normaliser(login));
 
         if (trouve.isEmpty() || !trouve.get().isActif()) {
             MotDePasse.verifier(motDePasse, HASH_FACTICE);
@@ -91,7 +98,8 @@ public class UtilisateurService {
         if (!MotDePasse.verifier(motDePasse, trouve.get().getMotDePasseHash())) {
             return Optional.empty();
         }
-        trouve.get().setMotDePasseHash(null);
+
+        trouve.get().setMotDePasseHash(null);   // le hash ne part pas en session
         return trouve;
     }
 
@@ -105,15 +113,7 @@ public class UtilisateurService {
         return trouve;
     }
 
-    private static String normaliserLogin(String login) {
-        return login == null ? "" : login.trim().toLowerCase();
-    }
-
-    private static String extrairePartieLocale(String login) {
-        int arobase = login.indexOf('@');
-        return arobase > 0 ? login.substring(0, arobase) : login;
-    }
-
+    /** Mot de passe SIP aleatoire (192 bits), jamais saisi par l'utilisateur. */
     private static String genererSecretSip() {
         byte[] octets = new byte[24];
         ALEA.nextBytes(octets);

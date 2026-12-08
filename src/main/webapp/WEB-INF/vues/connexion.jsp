@@ -20,8 +20,8 @@
   <form method="post" action="${pageContext.request.contextPath}/connexion">
     <input type="hidden" name="csrf" value="${o:html(sessionScope.csrfJeton)}">
 
-    <label for="login">Login</label>
-    <input id="login" name="login" type="text" required maxlength="32" autocomplete="username"
+    <label for="login">Adresse (identifiant@domaine)</label>
+    <input id="login" name="login" type="text" required maxlength="320" autocomplete="username"
            pattern="[^\s@]+@[^\s@]+"
            title="Le login doit contenir '@' (ex. nom@domaine)"
            value="${o:html(login)}">

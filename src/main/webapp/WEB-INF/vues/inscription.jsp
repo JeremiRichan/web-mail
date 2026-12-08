@@ -25,12 +25,16 @@
     <label for="nom">Nom</label>
     <input id="nom" name="nom" type="text" required maxlength="80" autocomplete="family-name" value="${o:html(nom)}">
 
-    <label for="login">Login (format identifiant@domaine)</label>
-    <input id="login" name="login" type="text" required minlength="3" maxlength="80" autocomplete="username"
-           pattern="[^\s@]+@[^\s@]+"
-           title="Le login doit contenir '@' (ex. nom@${o:html(applicationScope.domaineMail)})"
-           placeholder="nom@${o:html(applicationScope.domaineMail)}"
+    <label for="login">Adresse mail souhaitée (identifiant@domaine)</label>
+    <input id="login" name="login" type="text" required minlength="3" maxlength="320" autocomplete="username"
+           pattern="[a-z0-9]([a-z0-9._\-]*[a-z0-9])?@[A-Za-z0-9.\-]+\.[A-Za-z]{2,63}"
+           title="Identifiant en minuscules (lettres, chiffres, . _ -), puis @domaine"
+           placeholder="prenom.nom@${o:html(hoteServeur)}"
            value="${o:html(login)}">
+    <small class="discret">
+      Domaine libre après « @ » (ex. ${o:html(hoteServeur)} ou votre propre domaine).
+      Les domaines déjà gérés par un autre fournisseur (gmail.com, outlook.com…) sont refusés.
+    </small>
 
     <label for="motDePasse">Mot de passe (8 caractères minimum)</label>
     <input id="motDePasse" name="motDePasse" type="password" required minlength="8" maxlength="128" autocomplete="new-password">

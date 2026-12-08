@@ -15,6 +15,11 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * API JSON du chat (le temps reel passe par le WebSocket ChatEndpoint).
+ * GET  /api/chat/conversations | messages
+ * POST /api/chat/ouvrir   (jeton CSRF obligatoire)
+ */
 @WebServlet("/api/chat/*")
 public class ChatApiServlet extends ApiServlet {
 

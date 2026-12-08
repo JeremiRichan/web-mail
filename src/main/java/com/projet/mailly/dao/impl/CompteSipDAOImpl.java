@@ -9,6 +9,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
 
+/** Lecture des comptes SIP (extension + mot de passe stocke dans ps_auths pour Asterisk). */
 public class CompteSipDAOImpl implements ICompteSipDAO {
 
     @Override

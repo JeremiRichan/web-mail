@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/** Messages du chat, pagines par id decroissant ("avant tel id"). */
 public class MessageChatDAOImpl implements IMessageChatDAO {
 
     @Override

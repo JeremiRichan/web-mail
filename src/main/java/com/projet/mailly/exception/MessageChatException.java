@@ -1,5 +1,6 @@
 package com.projet.mailly.exception;
 
+/** Controle du contenu d'un message de chat (non vide, 4000 caracteres maximum). */
 public class MessageChatException extends Exception {
 
     private static final long serialVersionUID = 1L;

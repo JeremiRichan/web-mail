@@ -6,6 +6,7 @@ import javax.naming.InitialContext;
 import javax.naming.NamingException;
 import javax.sql.DataSource;
 
+/** Connexions MySQL prises dans le pool JNDI de Tomcat (jdbc/mailly, voir ROOT.xml). */
 public final class ConnexionBD {
 
     private static final String NOM_JNDI = "java:comp/env/jdbc/mailly";

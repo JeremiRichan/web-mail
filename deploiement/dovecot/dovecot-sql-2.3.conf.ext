@@ -1,4 +1,14 @@
 driver = mysql
 connect = host=127.0.0.1 dbname=mailly user=mailly_dovecot password=@@MDP_DOVECOT@@
 default_pass_scheme = SHA512-CRYPT
+
+# Mot de passe (hash {SHA512-CRYPT} ecrit par l'application)
 password_query = SELECT mot_de_passe_hash AS password FROM utilisateur WHERE email = '%u' AND actif = 1
+
+# Dossier de la boite : meme colonne maildir que Postfix (mysql-boites.cf)
+user_query = SELECT CONCAT('/var/vmail/', maildir) AS home, \
+  CONCAT('maildir:/var/vmail/', maildir) AS mail \
+  FROM utilisateur WHERE email = '%u' AND actif = 1
+
+# "doveadm user '*'" : liste des comptes
+iterate_query = SELECT email AS user FROM utilisateur WHERE actif = 1

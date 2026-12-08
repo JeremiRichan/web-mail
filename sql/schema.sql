@@ -3,15 +3,17 @@ CREATE DATABASE IF NOT EXISTS mailly
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE mailly;
 
+-- Domaines heberges : lus par Postfix (virtual_mailbox_domains)
 CREATE TABLE IF NOT EXISTS domaine (
   id   INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   nom  VARCHAR(253) NOT NULL UNIQUE
 ) ENGINE=InnoDB;
 
+-- Comptes : login = adresse mail ; maildir relatif a /var/vmail (Postfix et Dovecot)
 CREATE TABLE IF NOT EXISTS utilisateur (
   id                 INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   domaine_id         INT UNSIGNED NOT NULL,
-  login              VARCHAR(32)  NOT NULL UNIQUE,
+  login              VARCHAR(320) NOT NULL UNIQUE,
   email              VARCHAR(320) NOT NULL UNIQUE,
   mot_de_passe_hash  VARCHAR(255) NOT NULL,
   nom                VARCHAR(80)  NOT NULL,
@@ -76,7 +78,7 @@ CREATE TABLE IF NOT EXISTS appel (
 -- Tables lues par Asterisk (PJSIP Realtime via ODBC)
 CREATE TABLE IF NOT EXISTS ps_aors (
   id               VARCHAR(40) NOT NULL PRIMARY KEY,
-  max_contacts     INT         NOT NULL DEFAULT 1,
+  max_contacts     INT         NOT NULL DEFAULT 5,
   remove_existing  VARCHAR(3)  NOT NULL DEFAULT 'yes'
 ) ENGINE=InnoDB;
 
@@ -108,8 +110,7 @@ CREATE TABLE IF NOT EXISTS ps_endpoints (
   rewrite_contact VARCHAR(3) NOT NULL DEFAULT 'yes',
   media_use_received_transport VARCHAR(3) NOT NULL DEFAULT 'yes',
   direct_media  VARCHAR(3)   NOT NULL DEFAULT 'no',
-  callerid      VARCHAR(100) NULL
+  callerid      VARCHAR(200) NULL
 ) ENGINE=InnoDB;
 
--- Domaine de test (RFC 6761), remplace par le script d'installation
-INSERT IGNORE INTO domaine (nom) VALUES ('comm.test');
+-- Aucun domaine par defaut : chaque domaine est cree a l'inscription (apres filtrage).

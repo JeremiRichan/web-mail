@@ -12,6 +12,7 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Conversations privees du chat ; cle_privee "petitId-grandId" garantit une seule conversation par paire. */
 public class ConversationDAOImpl implements IConversationDAO {
 
     @Override

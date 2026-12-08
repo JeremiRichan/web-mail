@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 
+/** POST /deconnexion : detruit la session (POST + CSRF : un lien piege ne peut pas deconnecter). */
 @WebServlet("/deconnexion")
 public class DeconnexionServlet extends HttpServlet {
 

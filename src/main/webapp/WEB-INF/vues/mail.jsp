@@ -40,13 +40,13 @@
         <div id="ligneCopie"><strong>Cc :</strong> <span id="lectureCopie"></span></div>
         <div class="discret" id="lectureDate"></div>
       </div>
+      <div class="corps-message" id="lectureCorps"></div>
+      <div class="pieces" id="lecturePieces"></div>
       <div class="commandes">
         <button type="button" class="bouton secondaire" id="boutonRepondre">Répondre</button>
         <button type="button" class="bouton secondaire" id="boutonTransferer">Transférer</button>
         <button type="button" class="bouton danger" id="boutonSupprimer">Supprimer</button>
       </div>
-      <div class="corps-message" id="lectureCorps"></div>
-      <div class="pieces" id="lecturePieces"></div>
     </article>
   </main>
 </div>
@@ -57,7 +57,7 @@
     <p class="erreur masque" id="erreurRedaction" role="alert"></p>
 
     <label for="champDestinataires">À (séparer les adresses par des virgules)</label>
-    <input id="champDestinataires" name="destinataires" type="text" required>
+    <input id="champDestinataires" name="destinataires" type="text">
 
     <label for="champCopie">Cc</label>
     <input id="champCopie" name="copie" type="text">
@@ -73,6 +73,7 @@
 
     <div class="actions">
       <button type="button" class="bouton secondaire" id="boutonAnnuler">Annuler</button>
+      <button type="button" class="bouton secondaire" id="boutonBrouillon">Enregistrer le brouillon</button>
       <button type="submit" class="bouton" id="boutonEnvoyer">Envoyer</button>
     </div>
   </form>

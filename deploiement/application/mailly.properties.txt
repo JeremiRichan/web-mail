@@ -1,5 +1,9 @@
-# Parametres de l'application mailly (genere par installer.sh)
-mail.domaine=@@DOMAINE@@
+# Parametres de l'application mailly (genere par installer.sh, copie dans /etc/mailly/mailly.properties)
+
+# Nom public du serveur (DuckDNS ou domaine achete) : https://@@HOTE@@/
+serveur.hote=@@HOTE@@
+
+# Autorite locale : certificat de Dovecot et Postfix (connexions internes via localhost)
 tls.autorite=/etc/mailly/tls/ac.crt
 
 imap.hote=localhost
@@ -10,5 +14,6 @@ imap.mot.de.passe.maitre=@@MDP_MAITRE_IMAP@@
 smtp.hote=localhost
 smtp.port=25
 
-sip.serveur.wss=wss://@@ADRESSE_IP@@:8089/ws
-sip.domaine=@@ADRESSE_IP@@
+# Asterisk : WebSocket SIP securise, port 8089 (voir deploiement/asterisk/http.conf)
+sip.serveur.wss=wss://@@HOTE@@:8089/ws
+sip.domaine=@@HOTE@@

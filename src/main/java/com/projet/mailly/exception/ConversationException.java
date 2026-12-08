@@ -1,5 +1,6 @@
 package com.projet.mailly.exception;
 
+/** Erreur metier du chat (correspondant invalide, non-participant). */
 public class ConversationException extends Exception {
 
     private static final long serialVersionUID = 1L;

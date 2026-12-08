@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Contexte de l'application : pool de connexions MySQL (genere par installer.sh) -->
+<!-- Contexte de l'application (deployee a la racine du site : ROOT.xml), genere par installer.sh -->
 <Context>
+  <!-- Pool de connexions MySQL, en UTC (le navigateur convertit en heure locale) -->
   <Resource name="jdbc/mailly"
             auth="Container"
             factory="org.apache.tomcat.dbcp.dbcp2.BasicDataSourceFactory"
@@ -15,4 +16,11 @@
             maxWaitMillis="10000"
             testOnBorrow="true"
             validationQuery="SELECT 1"/>
+
+  <!-- Fichiers de validation Let's Encrypt, ecrits par certbot (mode webroot) -->
+  <Resources>
+    <PreResources className="org.apache.catalina.webresources.DirResourceSet"
+                  base="@@DOSSIER_ACME@@/.well-known/acme-challenge"
+                  webAppMount="/.well-known/acme-challenge"/>
+  </Resources>
 </Context>

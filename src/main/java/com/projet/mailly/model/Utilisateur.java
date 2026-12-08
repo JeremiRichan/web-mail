@@ -3,6 +3,7 @@ package com.projet.mailly.model;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
+/** Compte : login = adresse mail ; stocke en session HTTP sans son hash de mot de passe. */
 public class Utilisateur implements Serializable {
 
     private static final long serialVersionUID = 1L;

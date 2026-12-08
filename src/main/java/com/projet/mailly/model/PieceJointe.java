@@ -1,5 +1,6 @@
 package com.projet.mailly.model;
 
+/** Description d'une piece jointe (le contenu est lu a la demande). */
 public class PieceJointe {
 
     private int numero;

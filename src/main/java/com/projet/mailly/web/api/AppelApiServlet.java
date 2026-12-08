@@ -16,6 +16,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * API JSON des appels.
+ * GET  /api/appel/identifiants | historique
+ * POST /api/appel/commencer | terminer | refuser   (jeton CSRF obligatoire)
+ */
 @WebServlet("/api/appel/*")
 public class AppelApiServlet extends ApiServlet {
 
@@ -31,7 +36,6 @@ public class AppelApiServlet extends ApiServlet {
             switch (action) {
                 case "/identifiants" -> envoyerIdentifiants(utilisateur, reponse);
                 case "/historique" -> envoyerHistorique(utilisateur, reponse);
-                case "/appelant" -> envoyerAppelant(requete, reponse);
                 default -> reponse.sendError(HttpServletResponse.SC_NOT_FOUND);
             }
         } catch (SQLException e) {
@@ -57,6 +61,10 @@ public class AppelApiServlet extends ApiServlet {
                 case "/terminer" -> {
                     appelService.terminer(entierLong(requete.getParameter("appelId"), -1),
                             utilisateur.getId(), requete.getParameter("statut"));
+                    repondreOk(reponse, new EcrivainJson().ajouter("ok", true));
+                }
+                case "/refuser" -> {
+                    appelService.refuser(utilisateur.getId(), requete.getParameter("extension"));
                     repondreOk(reponse, new EcrivainJson().ajouter("ok", true));
                 }
                 default -> reponse.sendError(HttpServletResponse.SC_NOT_FOUND);
@@ -95,15 +103,5 @@ public class AppelApiServlet extends ApiServlet {
                     .ajouter("statut", appel.getStatut()));
         }
         repondreOk(reponse, new EcrivainJson().ajouter("appels", appels));
-    }
-
-    private void envoyerAppelant(HttpServletRequest requete, HttpServletResponse reponse) throws SQLException, IOException {
-        String extension = requete.getParameter("extension");
-        if (extension == null || !extension.matches("\\d{1,20}")) {
-            repondreErreurClient(reponse, "Extension invalide.");
-            return;
-        }
-        Optional<Integer> utilisateurId = appelService.utilisateurDeExtension(extension);
-        repondreOk(reponse, new EcrivainJson().ajouter("utilisateurId", utilisateurId.orElse(null)));
     }
 }

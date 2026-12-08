@@ -14,58 +14,40 @@ import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+/** Page de creation de compte. Le domaine (apres '@') est choisi librement, puis filtre. */
 @WebServlet("/inscription")
 public class InscriptionServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
     private static final Logger JOURNAL = Logger.getLogger(InscriptionServlet.class.getName());
-    private static final String REGEX_LOGIN_AVEC_AROBASE = "^[^\\s@]+@[^\\s@]+$";
 
     private final transient UtilisateurService utilisateurService = new UtilisateurService();
 
     @Override
     protected void doGet(HttpServletRequest requete, HttpServletResponse reponse) throws ServletException, IOException {
         Csrf.jeton(requete.getSession());
+        // Exemple de domaine affiche dans le formulaire : le nom du serveur
+        requete.setAttribute("hoteServeur", Configuration.texte("serveur.hote"));
         requete.getRequestDispatcher("/WEB-INF/vues/inscription.jsp").forward(requete, reponse);
     }
 
     @Override
     protected void doPost(HttpServletRequest requete, HttpServletResponse reponse) throws ServletException, IOException {
+        String login = nettoyer(requete.getParameter("login"));
+        String nom = nettoyer(requete.getParameter("nom"));
+        String prenom = nettoyer(requete.getParameter("prenom"));
+
         if (!Csrf.valide(requete)) {
-            reponse.sendError(HttpServletResponse.SC_FORBIDDEN);
-            return;
-        }
-
-        String login = nettoyerChamp(requete.getParameter("login"));
-        String motDePasse = requete.getParameter("motDePasse");
-        String confirmation = requete.getParameter("confirmation");
-        String nom = nettoyerChamp(requete.getParameter("nom"));
-        String prenom = nettoyerChamp(requete.getParameter("prenom"));
-
-        if (login == null || login.isEmpty() || !login.matches(REGEX_LOGIN_AVEC_AROBASE)) {
-            afficherErreur(requete, reponse, "Le login doit contenir '@' (ex. nom@domaine).", login, nom, prenom);
-            return;
-        }
-
-        if (motDePasse == null || motDePasse.isEmpty()) {
-            afficherErreur(requete, reponse, "Le mot de passe est obligatoire.", login, nom, prenom);
-            return;
-        }
-
-        if (confirmation == null || confirmation.isEmpty()) {
-            afficherErreur(requete, reponse, "La confirmation du mot de passe est obligatoire.", login, nom, prenom);
+            // Session expiree pendant la saisie : on garde les champs et on redonne un jeton
+            afficherErreur(requete, reponse, "Votre session a expiré, validez à nouveau le formulaire.", login, nom, prenom);
             return;
         }
 
         try {
-            utilisateurService.inscrire(
-                    login,
-                    motDePasse,
-                    confirmation,
-                    nom,
-                    prenom,
-                    Configuration.domaineMail());
+            utilisateurService.inscrire(login, requete.getParameter("motDePasse"),
+                    requete.getParameter("confirmation"), nom, prenom);
             reponse.sendRedirect(requete.getContextPath() + "/connexion?inscrit=1");
+
         } catch (UtilisateurException e) {
             afficherErreur(requete, reponse, e.getMessage(), login, nom, prenom);
         } catch (SQLException e) {
@@ -74,13 +56,13 @@ public class InscriptionServlet extends HttpServlet {
         }
     }
 
-    private static String nettoyerChamp(String valeur) {
+    private static String nettoyer(String valeur) {
         return valeur == null ? null : valeur.trim();
     }
 
+    /** Reaffiche le formulaire avec le message d'erreur et les champs deja saisis. */
     private void afficherErreur(HttpServletRequest requete, HttpServletResponse reponse, String message,
-                                String login, String nom, String prenom)
-            throws ServletException, IOException {
+                                String login, String nom, String prenom) throws ServletException, IOException {
         requete.setAttribute("erreur", message);
         requete.setAttribute("login", login);
         requete.setAttribute("nom", nom);

@@ -18,6 +18,8 @@
   const erreurRedaction = document.getElementById("erreurRedaction");
   const boutonEnvoyer = document.getElementById("boutonEnvoyer");
 
+  // ----- Dossiers et liste des messages -----
+
   async function chargerDossiers() {
     try {
       const { dossiers } = await Commun.api("/api/mail/dossiers");
@@ -81,6 +83,8 @@
     return ligne;
   }
 
+  // ----- Lecture d'un message -----
+
   async function ouvrirMessage(uid) {
     try {
       const message = await Commun.api(
@@ -118,6 +122,9 @@
     messageVide.classList.remove("masque");
   }
 
+  // ----- Fenetre de redaction -----
+
+  // valeurs : { titre, destinataires, sujet, corps } pour Repondre / Transferer
   function ouvrirRedaction(valeurs = {}) {
     formulaireRedaction.reset();
     erreurRedaction.classList.add("masque");
@@ -133,18 +140,30 @@
     fenetreRedaction.classList.add("masque");
   }
 
+  function afficherErreurRedaction(message) {
+    erreurRedaction.textContent = message;
+    erreurRedaction.classList.remove("masque");
+  }
+
+  // Corps d'une reponse : le message d'origine prefixe par "> "
   function citation(message) {
     const lignes = message.corps.split("\n").map((ligne) => "> " + ligne).join("\n");
     return "\n\nLe " + Commun.formaterDate(message.date) + ", " + message.expediteur + " a écrit :\n" + lignes;
   }
 
+  // "Jean Dupont <jean@x.org>" -> "jean@x.org"
   function adresseSeule(texte) {
     const correspondance = /<([^>]+)>/.exec(texte);
     return correspondance ? correspondance[1] : texte;
   }
 
+  // ----- Envoi -----
   formulaireRedaction.addEventListener("submit", async (evenement) => {
     evenement.preventDefault();
+    if (!document.getElementById("champDestinataires").value.trim()) {
+      afficherErreurRedaction("Indiquez au moins un destinataire.");
+      return;
+    }
     boutonEnvoyer.disabled = true;
     boutonEnvoyer.textContent = "Envoi…";
     try {
@@ -153,16 +172,31 @@
       if (etat.dossier === "Sent") chargerMessages();
       chargerDossiers();
     } catch (erreur) {
-      erreurRedaction.textContent = erreur.message;
-      erreurRedaction.classList.remove("masque");
+      afficherErreurRedaction(erreur.message);
     } finally {
       boutonEnvoyer.disabled = false;
       boutonEnvoyer.textContent = "Envoyer";
     }
   });
 
+  // "Annuler" ferme sans rien enregistrer ; "Enregistrer le brouillon" range le message dans Drafts
   document.getElementById("boutonNouveau").addEventListener("click", () => ouvrirRedaction());
   document.getElementById("boutonAnnuler").addEventListener("click", fermerRedaction);
+
+  const boutonBrouillon = document.getElementById("boutonBrouillon");
+  boutonBrouillon.addEventListener("click", async () => {
+    boutonBrouillon.disabled = true;
+    try {
+      await Commun.api("/api/mail/brouillon", { method: "POST", body: new FormData(formulaireRedaction) });
+      fermerRedaction();
+      chargerDossiers();
+      if (etat.dossier === "Drafts") chargerMessages();
+    } catch (erreur) {
+      afficherErreurRedaction(erreur.message);
+    } finally {
+      boutonBrouillon.disabled = false;
+    }
+  });
 
   document.getElementById("boutonRepondre").addEventListener("click", () => {
     const message = etat.messageOuvert;
@@ -200,6 +234,8 @@
       alert(erreur.message);
     }
   });
+
+  // ----- Pagination, fermeture, rafraichissement -----
 
   pagePrecedente.addEventListener("click", () => { etat.page -= 1; chargerMessages(); });
   pageSuivante.addEventListener("click", () => { etat.page += 1; chargerMessages(); });

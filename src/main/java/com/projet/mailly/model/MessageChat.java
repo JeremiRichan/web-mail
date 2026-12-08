@@ -2,6 +2,7 @@ package com.projet.mailly.model;
 
 import java.time.LocalDateTime;
 
+/** Message du chat. */
 public class MessageChat {
 
     private long id;

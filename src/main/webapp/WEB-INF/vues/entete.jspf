@@ -12,3 +12,5 @@
     <button type="submit" class="bouton secondaire">Déconnexion</button>
   </form>
 </header>
+<script src="${pageContext.request.contextPath}/js/sip.min.js"></script>
+<script src="${pageContext.request.contextPath}/js/appel-global.js"></script>

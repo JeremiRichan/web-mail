@@ -2,6 +2,7 @@ package com.projet.mailly.model;
 
 import java.time.LocalDateTime;
 
+/** Conversation du chat, avec les infos d'affichage du correspondant. */
 public class Conversation {
 
     private int id;

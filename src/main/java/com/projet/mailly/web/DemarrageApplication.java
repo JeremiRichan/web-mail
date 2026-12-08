@@ -9,9 +9,9 @@ import jakarta.servlet.annotation.WebListener;
 @WebListener
 public class DemarrageApplication implements ServletContextListener {
 
+    /** Charge la configuration applicative au demarrage. */
     @Override
     public void contextInitialized(ServletContextEvent evenement) {
         Configuration.charger();
-        evenement.getServletContext().setAttribute("domaineMail", Configuration.domaineMail());
     }
 }

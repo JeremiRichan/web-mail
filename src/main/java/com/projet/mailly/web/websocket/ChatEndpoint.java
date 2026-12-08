@@ -27,11 +27,19 @@ import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+/**
+ * Chat temps reel : wss://serveur/ws/chat.
+ * Messages recus (JSON) : {type: "envoyer" | "ecrit" | "lu", conversationId, contenu?}
+ * Messages emis : message, ecrit, lu, presence, erreur.
+ */
 @ServerEndpoint(value = "/ws/chat", configurator = ConfigurateurChat.class)
 public class ChatEndpoint {
 
     private static final Logger JOURNAL = Logger.getLogger(ChatEndpoint.class.getName());
+
+    // Connexions ouvertes par utilisateur (plusieurs onglets possibles)
     private static final Map<Integer, Set<Session>> SESSIONS_PAR_UTILISATEUR = new ConcurrentHashMap<>();
+
     private static final ChatService CHAT_SERVICE = new ChatService();
     private static final String PROPRIETE_DEBIT = "debit";
     private static final long FENETRE_DEBIT_MS = 10_000;
@@ -52,10 +60,15 @@ public class ChatEndpoint {
         session.getUserProperties().put(ConfigurateurChat.PROPRIETE_UTILISATEUR, connecte);
         session.setMaxIdleTimeout(0);
 
-        Set<Session> sessions = SESSIONS_PAR_UTILISATEUR.computeIfAbsent(connecte.getId(), cle -> new CopyOnWriteArraySet<>());
-        boolean premiereConnexion = sessions.isEmpty();
-        sessions.add(session);
-        if (premiereConnexion) {
+        // compute() est atomique par utilisateur : pas de course avec une fermeture simultanee
+        boolean[] premiereConnexion = {false};
+        SESSIONS_PAR_UTILISATEUR.compute(connecte.getId(), (cle, sessions) -> {
+            Set<Session> ensemble = sessions == null ? new CopyOnWriteArraySet<>() : sessions;
+            premiereConnexion[0] = ensemble.isEmpty();
+            ensemble.add(session);
+            return ensemble;
+        });
+        if (premiereConnexion[0]) {
             diffuserATous(presence(connecte.getId(), true));
         }
     }
@@ -117,13 +130,14 @@ public class ChatEndpoint {
         if (utilisateur == null) {
             return;
         }
-        Set<Session> sessions = SESSIONS_PAR_UTILISATEUR.get(utilisateur.getId());
-        if (sessions != null) {
+        boolean[] derniereConnexion = {false};
+        SESSIONS_PAR_UTILISATEUR.computeIfPresent(utilisateur.getId(), (cle, sessions) -> {
             sessions.remove(session);
-            if (sessions.isEmpty()) {
-                SESSIONS_PAR_UTILISATEUR.remove(utilisateur.getId(), sessions);
-                diffuserATous(presence(utilisateur.getId(), false));
-            }
+            derniereConnexion[0] = sessions.isEmpty();
+            return sessions.isEmpty() ? null : sessions;   // null = retire l'utilisateur de la table
+        });
+        if (derniereConnexion[0]) {
+            diffuserATous(presence(utilisateur.getId(), false));
         }
     }
 

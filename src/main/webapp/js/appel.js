@@ -1,4 +1,4 @@
-// Appels audio et video WebRTC via Asterisk (SIP sur WebSocket securise)
+// Page "Appels video" : WebRTC via Asterisk (SIP sur WebSocket securise)
 "use strict";
 
 (() => {
@@ -19,10 +19,12 @@
     identifiants: null,
     utilisateurSip: null,
     enregistre: false,
+    // { id: id du journal (appels sortants seulement), sortant, decroche, extensionAppelant }
     appelEnCours: null,
-    contacts: [],
-    sonnerie: null,
+    arreterSonnerie: null,
   };
+
+  // ----- Affichage -----
 
   function afficherStatut(texte) {
     statutAppel.textContent = texte;
@@ -42,30 +44,18 @@
     return "Appel impossible : " + (erreur && erreur.message ? erreur.message : "erreur inconnue");
   }
 
-  // ----- Sonnerie synthetisee (aucun fichier audio) -----
   function demarrerSonnerie() {
     arreterSonnerie();
-    const contexteAudio = new (window.AudioContext || window.webkitAudioContext)();
-    const intervalle = setInterval(() => {
-      const oscillateur = contexteAudio.createOscillator();
-      const volume = contexteAudio.createGain();
-      oscillateur.frequency.value = 440;
-      volume.gain.value = 0.1;
-      oscillateur.connect(volume).connect(contexteAudio.destination);
-      oscillateur.start();
-      oscillateur.stop(contexteAudio.currentTime + 0.8);
-    }, 2000);
-    etat.sonnerie = { contexteAudio, intervalle };
+    etat.arreterSonnerie = Commun.demarrerSonnerie();
   }
 
   function arreterSonnerie() {
-    if (!etat.sonnerie) return;
-    clearInterval(etat.sonnerie.intervalle);
-    etat.sonnerie.contexteAudio.close();
-    etat.sonnerie = null;
+    if (etat.arreterSonnerie) etat.arreterSonnerie();
+    etat.arreterSonnerie = null;
   }
 
   // ----- Connexion a Asterisk -----
+
   async function demarrer() {
     try {
       etat.identifiants = await Commun.api("/api/appel/identifiants");
@@ -75,32 +65,16 @@
     }
     document.getElementById("monExtension").textContent = etat.identifiants.extension;
 
-    const identifiants = etat.identifiants;
-    etat.utilisateurSip = new SIP.Web.SimpleUser(identifiants.serveurWss, {
-      aor: "sip:" + identifiants.extension + "@" + identifiants.domaine,
-      media: {
-        constraints: { audio: true, video: true },
-        local: { video: videoLocale },
-        remote: { video: videoDistante },
+    etat.utilisateurSip = Commun.creerUtilisateurSip(etat.identifiants, videoLocale, videoDistante, {
+      onRegistered: () => { etat.enregistre = true; afficherStatut("Prêt à appeler."); },
+      onUnregistered: () => { etat.enregistre = false; },
+      onServerDisconnect: () => {
+        etat.enregistre = false;
+        afficherStatut("Serveur d'appels injoignable, nouvelle tentative…");
       },
-      userAgentOptions: {
-        authorizationUsername: identifiants.extension,
-        authorizationPassword: identifiants.motDePasse,
-        displayName: identifiants.nom,
-      },
-      reconnectionAttempts: 10,
-      reconnectionDelay: 5,
-      delegate: {
-        onRegistered: () => { etat.enregistre = true; afficherStatut("Prêt à appeler."); },
-        onUnregistered: () => { etat.enregistre = false; },
-        onServerDisconnect: () => {
-          etat.enregistre = false;
-          afficherStatut("Serveur d'appels injoignable, nouvelle tentative…");
-        },
-        onCallReceived: appelRecu,
-        onCallAnswered: appelDecroche,
-        onCallHangup: appelTermine,
-      },
+      onCallReceived: appelRecu,
+      onCallAnswered: appelDecroche,
+      onCallHangup: appelTermine,
     });
 
     try {
@@ -108,11 +82,13 @@
       await etat.utilisateurSip.register();
     } catch (erreur) {
       const detail = erreur && erreur.message ? erreur.message : "erreur inconnue";
-      afficherStatut("Connexion WSS à Asterisk impossible (" + detail + "). Vérifiez le certificat TLS, le port 8089 et le service Asterisk.");
+      afficherStatut("Connexion au serveur d'appels impossible (" + detail + "). "
+        + "Vérifiez que le port 8089 est ouvert et que le service Asterisk tourne.");
     }
   }
 
   // ----- Appel sortant -----
+
   async function appeler(contact) {
     if (!etat.enregistre) {
       afficherStatut("Pas encore connecté au serveur d'appels.");
@@ -122,7 +98,9 @@
       afficherStatut("Un appel est déjà en cours.");
       return;
     }
+
     try {
+      // Le serveur ouvre le journal et renvoie l'extension SIP du correspondant
       const { appelId, extension } = await Commun.envoyerFormulaire("/api/appel/commencer", { appeleId: contact.id });
       etat.appelEnCours = { id: appelId, sortant: true, decroche: false };
       afficherStatut("Appel de " + contact.nom + "…");
@@ -131,17 +109,18 @@
     } catch (erreur) {
       afficherStatut(messageErreurMedia(erreur));
       await terminerJournal("MANQUE");
+      etat.appelEnCours = null;
       afficherCommandesAppel(false);
     }
   }
 
   // ----- Appel entrant -----
+
   function appelRecu() {
-    const identite = etat.utilisateurSip.session ? etat.utilisateurSip.session.remoteIdentity : null;
-    const nomAppelant = identite ? (identite.displayName || identite.uri.user) : "Un utilisateur";
-    texteAppelEntrant.textContent = nomAppelant + " vous appelle.";
+    const appelant = Commun.identiteAppelant(etat.utilisateurSip);
+    texteAppelEntrant.textContent = appelant.nom + " vous appelle.";
     fenetreAppelEntrant.classList.remove("masque");
-    etat.appelEnCours = { id: null, sortant: false, decroche: false };
+    etat.appelEnCours = { id: null, sortant: false, decroche: false, extensionAppelant: appelant.extension };
     demarrerSonnerie();
   }
 
@@ -159,14 +138,20 @@
   document.getElementById("boutonRefuser").addEventListener("click", async () => {
     fenetreAppelEntrant.classList.add("masque");
     arreterSonnerie();
+    const extension = etat.appelEnCours ? etat.appelEnCours.extensionAppelant : null;
     try {
       await etat.utilisateurSip.decline();
+      if (extension) {
+        // L'appele note le refus : l'appelant, lui, ne voit qu'un raccrochage
+        await Commun.envoyerFormulaire("/api/appel/refuser", { extension }).catch(() => {});
+      }
     } catch (erreur) {
       afficherStatut("Refus impossible : " + erreur.message);
     }
   });
 
   // ----- Evenements communs -----
+
   function appelDecroche() {
     if (etat.appelEnCours) etat.appelEnCours.decroche = true;
     afficherStatut("En communication.");
@@ -176,6 +161,9 @@
     arreterSonnerie();
     fenetreAppelEntrant.classList.add("masque");
     afficherCommandesAppel(false);
+    videoLocale.srcObject = null;
+    videoDistante.srcObject = null;
+
     const appel = etat.appelEnCours;
     if (appel && appel.sortant) {
       await terminerJournal(appel.decroche ? "TERMINE" : "MANQUE");
@@ -185,16 +173,19 @@
     chargerHistorique();
   }
 
+  // Seul l'appelant tient le journal de son appel (il en connait l'id)
   async function terminerJournal(statut) {
     const appel = etat.appelEnCours;
     if (!appel || !appel.id) return;
     try {
       await Commun.envoyerFormulaire("/api/appel/terminer", { appelId: appel.id, statut });
     } catch (erreur) {
-      // Le journal peut deja avoir ete clos par l'autre participant
+      // Deja clos (ex. refuse par l'appele) : rien a faire
     }
     appel.id = null;
   }
+
+  // ----- Boutons pendant l'appel -----
 
   boutonRaccrocher.addEventListener("click", async () => {
     try {
@@ -225,10 +216,10 @@
   });
 
   // ----- Listes -----
+
   async function chargerContacts() {
     try {
       const { contacts } = await Commun.api("/api/contacts");
-      etat.contacts = contacts;
       Commun.vider(listeContacts);
       if (contacts.length === 0) {
         listeContacts.appendChild(Commun.element("li", "discret", "Aucun autre utilisateur."));
@@ -237,10 +228,12 @@
         const ligne = Commun.element("li");
         ligne.appendChild(Commun.element("span", "point-presence" + (contact.enLigne ? " en-ligne" : "")));
         ligne.appendChild(Commun.element("span", null, contact.nom + " "));
+
         const bouton = Commun.element("button", "bouton secondaire", "Appeler");
         bouton.type = "button";
         bouton.addEventListener("click", () => appeler(contact));
         ligne.appendChild(bouton);
+
         listeContacts.appendChild(ligne);
       }
     } catch (erreur) {
@@ -270,7 +263,16 @@
     }
   }
 
-  window.addEventListener("beforeunload", () => {
+  // ----- Fermeture de la page -----
+
+  window.addEventListener("pagehide", () => {
+    const appel = etat.appelEnCours;
+    if (appel && appel.sortant && appel.id) {
+      Commun.envoyerEnQuittant("/api/appel/terminer", {
+        appelId: appel.id,
+        statut: appel.decroche ? "TERMINE" : "MANQUE",
+      });
+    }
     if (etat.utilisateurSip && etat.enregistre) {
       etat.utilisateurSip.unregister().catch(() => {});
     }

@@ -35,7 +35,7 @@
     </jsp-property-group>
   </jsp-config>
 
-  <!-- Tout passe en HTTPS : une requete HTTP est redirigee vers le port 8443 -->
+  <!-- Tout passe en HTTPS : une requete HTTP (port 80) est redirigee vers le port 443 -->
   <security-constraint>
     <web-resource-collection>
       <web-resource-name>Application entiere</web-resource-name>
@@ -43,6 +43,18 @@
     </web-resource-collection>
     <user-data-constraint>
       <transport-guarantee>CONFIDENTIAL</transport-guarantee>
+    </user-data-constraint>
+  </security-constraint>
+
+  <!-- Exception : Let's Encrypt lit ses fichiers de validation en HTTP simple (port 80).
+       Le motif le plus precis l'emporte sur "/*" ci-dessus. -->
+  <security-constraint>
+    <web-resource-collection>
+      <web-resource-name>Validation Let's Encrypt</web-resource-name>
+      <url-pattern>/.well-known/acme-challenge/*</url-pattern>
+    </web-resource-collection>
+    <user-data-constraint>
+      <transport-guarantee>NONE</transport-guarantee>
     </user-data-constraint>
   </security-constraint>
 

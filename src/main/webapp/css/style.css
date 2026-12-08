@@ -224,6 +224,9 @@ input:focus, textarea:focus { outline: 2px solid var(--accent-clair); border-col
 }
 .statut-appel { margin: 14px 0; font-weight: 600; }
 .commandes { display: flex; gap: 10px; flex-wrap: wrap; }
+.appel-global { z-index: 30; }
+.appel-global-videos { display: grid; gap: 8px; margin: 12px 0; }
+.appel-global-videos video { width: 100%; max-height: 35vh; background: #111827; border-radius: 8px; }
 
 @media (max-width: 800px) {
   .page { flex-direction: column; height: auto; }

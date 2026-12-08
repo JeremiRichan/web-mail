@@ -1,0 +1,9 @@
+# Met a jour l'enregistrement DNS du serveur (voir /usr/local/sbin/mailly-ddns)
+[Unit]
+Description=Mailly : mise a jour du DNS dynamique
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/mailly-ddns

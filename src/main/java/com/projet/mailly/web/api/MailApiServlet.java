@@ -19,9 +19,15 @@ import java.io.InputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * API JSON du webmail.
+ * GET  /api/mail/dossiers | messages | message | piece
+ * POST /api/mail/envoyer | brouillon | supprimer   (jeton CSRF obligatoire)
+ */
 @WebServlet("/api/mail/*")
 @MultipartConfig(maxFileSize = 10 * 1024 * 1024, maxRequestSize = 25 * 1024 * 1024, fileSizeThreshold = 1024 * 1024)
 public class MailApiServlet extends ApiServlet {
@@ -45,11 +51,7 @@ public class MailApiServlet extends ApiServlet {
                 default -> reponse.sendError(HttpServletResponse.SC_NOT_FOUND);
             }
         } catch (MailException e) {
-            if (e.getCause() != null) {
-                repondreErreurServeur(reponse, "Messagerie : " + action, e);
-            } else {
-                repondreErreurClient(reponse, e.getMessage());
-            }
+            repondreErreurMail(reponse, action, e);
         }
     }
 
@@ -63,6 +65,7 @@ public class MailApiServlet extends ApiServlet {
         try {
             switch (action) {
                 case "/envoyer" -> envoyerMail(utilisateur, requete, reponse);
+                case "/brouillon" -> enregistrerBrouillon(utilisateur, requete, reponse);
                 case "/supprimer" -> {
                     mailService.supprimer(utilisateur.getEmail(), requete.getParameter("dossier"),
                             entierLong(requete.getParameter("uid"), -1));
@@ -71,13 +74,16 @@ public class MailApiServlet extends ApiServlet {
                 default -> reponse.sendError(HttpServletResponse.SC_NOT_FOUND);
             }
         } catch (MailException e) {
-            if (e.getCause() != null) {
-                repondreErreurServeur(reponse, "Messagerie : " + action, e);
-            } else {
-                repondreErreurClient(reponse, e.getMessage());
-            }
-        } catch (IllegalStateException e) {
-            repondreErreurClient(reponse, "Pièces jointes trop volumineuses (10 Mo par fichier, 25 Mo au total).");
+            repondreErreurMail(reponse, action, e);
+        }
+    }
+
+    /** Erreur de saisie -> 400 avec le message ; panne IMAP/SMTP (cause presente) -> 500 journalisee. */
+    private void repondreErreurMail(HttpServletResponse reponse, String action, MailException e) throws IOException {
+        if (e.getCause() != null) {
+            repondreErreurServeur(reponse, "Messagerie : " + action, e);
+        } else {
+            repondreErreurClient(reponse, e.getMessage());
         }
     }
 
@@ -144,26 +150,53 @@ public class MailApiServlet extends ApiServlet {
 
     private void envoyerMail(Utilisateur utilisateur, HttpServletRequest requete, HttpServletResponse reponse)
             throws MailException, IOException, ServletException {
-        List<FichierJoint> fichiers = new ArrayList<>();
-        String typeRequete = requete.getContentType();
-        if (typeRequete != null && typeRequete.startsWith("multipart/")) {
-            for (Part partie : requete.getParts()) {
-                if (!"fichiers".equals(partie.getName()) || partie.getSubmittedFileName() == null
-                        || partie.getSubmittedFileName().isBlank()) {
-                    continue;
-                }
-                if (fichiers.size() >= NOMBRE_MAX_FICHIERS) {
-                    throw new MailException("10 pièces jointes au maximum.");
-                }
-                try (InputStream entree = partie.getInputStream()) {
-                    String type = partie.getContentType() == null ? "application/octet-stream" : partie.getContentType();
-                    fichiers.add(new FichierJoint(nomSimple(partie.getSubmittedFileName()), type, entree.readAllBytes()));
-                }
-            }
-        }
+        // Les fichiers d'abord : c'est la lecture du multipart qui detecte un depassement de taille
+        List<FichierJoint> fichiers = extraireFichiers(requete);
         mailService.envoyer(utilisateur, requete.getParameter("destinataires"), requete.getParameter("copie"),
                 requete.getParameter("sujet"), requete.getParameter("corps"), fichiers);
         repondreOk(reponse, new EcrivainJson().ajouter("ok", true));
+    }
+
+    private void enregistrerBrouillon(Utilisateur utilisateur, HttpServletRequest requete, HttpServletResponse reponse)
+            throws MailException, IOException, ServletException {
+        List<FichierJoint> fichiers = extraireFichiers(requete);
+        mailService.enregistrerBrouillon(utilisateur, requete.getParameter("destinataires"),
+                requete.getParameter("copie"), requete.getParameter("sujet"), requete.getParameter("corps"), fichiers);
+        repondreOk(reponse, new EcrivainJson().ajouter("ok", true));
+    }
+
+    /** Pieces jointes du formulaire multipart (champ "fichiers"). */
+    private List<FichierJoint> extraireFichiers(HttpServletRequest requete)
+            throws IOException, ServletException, MailException {
+        List<FichierJoint> fichiers = new ArrayList<>();
+        String typeRequete = requete.getContentType();
+        if (typeRequete == null || !typeRequete.startsWith("multipart/")) {
+            return fichiers;
+        }
+
+        Collection<Part> parties;
+        try {
+            parties = requete.getParts();
+        } catch (IllegalStateException e) {
+            // Levee par Tomcat quand @MultipartConfig est depasse
+            throw new MailException("Pièces jointes trop volumineuses (10 Mo par fichier, 25 Mo au total).");
+        }
+
+        for (Part partie : parties) {
+            boolean estFichier = "fichiers".equals(partie.getName())
+                    && partie.getSubmittedFileName() != null && !partie.getSubmittedFileName().isBlank();
+            if (!estFichier) {
+                continue;
+            }
+            if (fichiers.size() >= NOMBRE_MAX_FICHIERS) {
+                throw new MailException("10 pièces jointes au maximum.");
+            }
+            try (InputStream entree = partie.getInputStream()) {
+                String type = partie.getContentType() == null ? "application/octet-stream" : partie.getContentType();
+                fichiers.add(new FichierJoint(nomSimple(partie.getSubmittedFileName()), type, entree.readAllBytes()));
+            }
+        }
+        return fichiers;
     }
 
     private static EcrivainJson resumeJson(MessageMail message) {

@@ -1,7 +1,7 @@
 package com.projet.mailly.web.page;
 
-import com.projet.mailly.model.Utilisateur;
 import com.projet.mailly.exception.UtilisateurException;
+import com.projet.mailly.model.Utilisateur;
 import com.projet.mailly.service.UtilisateurService;
 import com.projet.mailly.util.Csrf;
 import com.projet.mailly.util.LimiteurConnexion;
@@ -18,44 +18,37 @@ import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+/** Page de connexion (aussi page d'accueil du site). */
 @WebServlet("/connexion")
 public class ConnexionServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
     private static final Logger JOURNAL = Logger.getLogger(ConnexionServlet.class.getName());
-    private static final String REGEX_LOGIN_AVEC_AROBASE = "^[^\\s@]+@[^\\s@]+$";
 
     private final transient UtilisateurService utilisateurService = new UtilisateurService();
 
     @Override
     protected void doGet(HttpServletRequest requete, HttpServletResponse reponse) throws ServletException, IOException {
-        Csrf.jeton(requete.getSession());
-        requete.getRequestDispatcher("/WEB-INF/vues/connexion.jsp").forward(requete, reponse);
+        // Deja connecte (ex. ouverture de https://serveur/) : directement a la messagerie
+        HttpSession session = requete.getSession(false);
+        if (session != null && session.getAttribute(FiltreAuthentification.ATTRIBUT_UTILISATEUR) != null) {
+            reponse.sendRedirect(requete.getContextPath() + "/mail");
+            return;
+        }
+        afficherFormulaire(requete, reponse);
     }
 
     @Override
     protected void doPost(HttpServletRequest requete, HttpServletResponse reponse) throws ServletException, IOException {
-        if (!Csrf.valide(requete)) {
-            reponse.sendError(HttpServletResponse.SC_FORBIDDEN);
-            return;
-        }
         String login = requete.getParameter("login");
-        if (login != null) {
-            login = login.trim();
-        }
+        login = login == null ? null : login.trim();
         String motDePasse = requete.getParameter("motDePasse");
         String adresseIp = requete.getRemoteAddr();
 
-        if (login == null || login.isEmpty() || !login.matches(REGEX_LOGIN_AVEC_AROBASE)) {
-            afficherErreur(requete, reponse, "Le login doit contenir '@' (ex. nom@domaine).", login);
+        if (!Csrf.valide(requete)) {
+            afficherErreur(requete, reponse, "Votre session a expiré, reconnectez-vous.", login);
             return;
         }
-
-        if (motDePasse == null || motDePasse.isEmpty()) {
-            afficherErreur(requete, reponse, "Le mot de passe est obligatoire.", login);
-            return;
-        }
-
         if (LimiteurConnexion.estBloque(login, adresseIp)) {
             afficherErreur(requete, reponse, "Trop de tentatives. Réessayez dans quelques minutes.", login);
             return;
@@ -70,11 +63,13 @@ public class ConnexionServlet extends HttpServlet {
             }
             LimiteurConnexion.enregistrerReussite(login, adresseIp);
 
+            // Nouvel identifiant de session : protege contre la fixation de session
             requete.changeSessionId();
             HttpSession session = requete.getSession();
             session.setAttribute(FiltreAuthentification.ATTRIBUT_UTILISATEUR, utilisateur.get());
             session.removeAttribute(Csrf.ATTRIBUT_SESSION);
             reponse.sendRedirect(requete.getContextPath() + "/mail");
+
         } catch (UtilisateurException e) {
             afficherErreur(requete, reponse, e.getMessage(), login);
         } catch (SQLException e) {
@@ -83,10 +78,16 @@ public class ConnexionServlet extends HttpServlet {
         }
     }
 
+    private void afficherFormulaire(HttpServletRequest requete, HttpServletResponse reponse)
+            throws ServletException, IOException {
+        Csrf.jeton(requete.getSession());
+        requete.getRequestDispatcher("/WEB-INF/vues/connexion.jsp").forward(requete, reponse);
+    }
+
     private void afficherErreur(HttpServletRequest requete, HttpServletResponse reponse, String message, String login)
             throws ServletException, IOException {
         requete.setAttribute("erreur", message);
         requete.setAttribute("login", login);
-        doGet(requete, reponse);
+        afficherFormulaire(requete, reponse);
     }
 }
